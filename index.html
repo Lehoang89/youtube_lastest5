@@ -1,0 +1,2418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Latest 5" />
+  <meta name="description" content="A lightweight iOS web app to follow your favorite YouTube channels and fetch their 5 latest videos." />
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <title>Latest 5 — Channel Feed</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      /* Semantic theme integration with native iOS light fallbacks */
+      --bg-canvas: var(--background, #f2f2f7);
+      --bg-card: var(--card, #ffffff);
+      --bg-elevated: var(--content, #ffffff);
+      --bg-subtle: var(--secondary, rgba(118, 118, 128, 0.12));
+      --bg-header: color-mix(in srgb, var(--bg-canvas) 82%, transparent);
+      --ink-primary: var(--foreground, #1c1c1e);
+      --ink-secondary: var(--muted-foreground, #6c6c70);
+      --ink-tertiary: var(--placeholder, #8e8e93);
+      --line-hairline: var(--border, rgba(60, 60, 67, 0.14));
+      --tint: var(--primary, #007aff);
+      --tint-fg: var(--primary-foreground, #ffffff);
+      --yt-red: #e52d27;
+      --danger: var(--error, #ff3b30);
+      --ok: var(--success, #34c759);
+      --warn: var(--warning, #ff9500);
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.18);
+
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+      font-size: 15px;
+      line-height: 1.4;
+      color: var(--ink-primary);
+      background: var(--bg-canvas);
+      -webkit-font-smoothing: antialiased;
+      touch-action: manipulation;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body {
+        --bg-canvas: var(--background, #000000);
+        --bg-card: var(--card, #1c1c1e);
+        --bg-elevated: var(--content, #2c2c2e);
+        --bg-subtle: var(--secondary, rgba(118, 118, 128, 0.24));
+        --ink-primary: var(--foreground, #f2f2f7);
+        --ink-secondary: var(--muted-foreground, #98989f);
+        --ink-tertiary: var(--placeholder, #636366);
+        --line-hairline: var(--border, rgba(84, 84, 88, 0.45));
+        --tint: var(--primary, #0a84ff);
+        --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3);
+        --shadow-sheet: 0 -10px 36px rgba(0, 0, 0, 0.55);
+      }
+    }
+
+    /* Sticky iOS Frosted Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+      background: var(--bg-header);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 0.5px solid var(--line-hairline);
+    }
+
+    .topbar-inner {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      min-width: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.14s ease, background-color 0.14s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+      opacity: 0.75;
+    }
+
+    .icon-btn.primary {
+      background: var(--tint);
+      color: var(--tint-fg);
+      width: auto;
+      padding: 0 14px;
+      gap: 5px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .spinning svg {
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Controls Strip */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .segmented {
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-subtle);
+      padding: 2px;
+      border-radius: 9px;
+      flex: 1;
+      max-width: 240px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    .toggle-pill {
+      appearance: none;
+      border: 0.5px solid var(--line-hairline);
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+
+    .toggle-pill[aria-pressed="true"] {
+      background: var(--ink-primary);
+      color: var(--bg-card);
+      border-color: transparent;
+    }
+
+    /* Channel Filter Chips */
+    .chip-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 0 2px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .chip-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      appearance: none;
+      border: 0.5px solid var(--line-hairline);
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .chip:active {
+      transform: scale(0.95);
+    }
+
+    .chip.active {
+      background: var(--tint);
+      color: var(--tint-fg);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .chip-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.65;
+    }
+
+    .chip-dot.error {
+      background: var(--danger);
+      opacity: 1;
+    }
+
+    /* Main Feed */
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 32px) max(16px, env(safe-area-inset-left, 0px));
+    }
+
+    .channel-section {
+      margin-bottom: 24px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 4px 8px;
+    }
+
+    .section-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+      flex-shrink: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .section-meta {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .section-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 5px 7px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-btn:active {
+      background: var(--bg-subtle);
+    }
+
+    .mini-btn.danger {
+      color: var(--danger);
+    }
+
+    /* Inset Grouped Card */
+    .card-group {
+      background: var(--bg-card);
+      border-radius: 16px;
+      border: 0.5px solid var(--line-hairline);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .video-item {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      padding: 12px;
+      text-decoration: none;
+      color: inherit;
+      transition: background-color 0.14s ease;
+    }
+
+    .video-item + .video-item::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 12px;
+      right: 12px;
+      height: 0.5px;
+      background: var(--line-hairline);
+    }
+
+    .video-item:active {
+      background: var(--bg-subtle);
+    }
+
+    .video-item.watched .video-title {
+      color: var(--ink-secondary);
+    }
+
+    .video-item.watched .thumb {
+      opacity: 0.72;
+    }
+
+    .thumb-link {
+      position: relative;
+      width: 120px;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+      flex-shrink: 0;
+      display: block;
+      align-self: center;
+    }
+
+    @media (min-width: 480px) {
+      .thumb-link {
+        width: 144px;
+      }
+    }
+
+    .thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: opacity 0.2s ease;
+    }
+
+    .thumb-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #2c2c2e, #1c1c1e);
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .badge-short {
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      background: rgba(0, 0, 0, 0.78);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 2px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .video-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .video-link {
+      text-decoration: none;
+      color: inherit;
+      display: block;
+    }
+
+    .video-title {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .video-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .video-meta {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .watch-inline-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg-subtle);
+      color: var(--tint);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .watch-inline-btn:active {
+      opacity: 0.7;
+    }
+
+    /* Skeleton Loader */
+    .skeleton-row {
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+      align-items: center;
+    }
+
+    .skeleton-row + .skeleton-row {
+      border-top: 0.5px solid var(--line-hairline);
+    }
+
+    .skel {
+      background: var(--bg-subtle);
+      border-radius: 8px;
+      animation: pulse 1.3s ease-in-out infinite;
+    }
+
+    .skel-thumb {
+      width: 120px;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    .skel-lines {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .skel-line {
+      height: 13px;
+      width: 92%;
+    }
+
+    .skel-line.short {
+      height: 11px;
+      width: 55%;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+
+    /* Error / Notice Card */
+    .notice-box {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .notice-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .notice-text {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    .notice-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+      opacity: 0.85;
+    }
+
+    .btn-primary {
+      background: var(--tint);
+      color: var(--tint-fg);
+    }
+
+    .btn-secondary {
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+    }
+
+    .btn-sm {
+      font-size: 13px;
+      padding: 7px 12px;
+      border-radius: 8px;
+    }
+
+    /* Empty State */
+    .empty-state {
+      background: var(--bg-card);
+      border: 0.5px solid var(--line-hairline);
+      border-radius: 18px;
+      padding: 36px 20px;
+      text-align: center;
+      margin-top: 12px;
+    }
+
+    .empty-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--bg-subtle);
+      color: var(--tint);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .empty-state h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .empty-state p {
+      margin: 0 auto 18px;
+      max-width: 300px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+
+    /* iOS Bottom Sheet */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.42);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 600px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border-radius: 22px 22px 0 0;
+      box-shadow: var(--shadow-sheet);
+      padding: 10px 18px calc(env(safe-area-inset-bottom, 0px) + 22px);
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (min-width: 640px) {
+      .sheet-backdrop {
+        align-items: center;
+        padding: 20px;
+      }
+      .sheet {
+        border-radius: 20px;
+        padding-bottom: 22px;
+        transform: translateY(24px) scale(0.97);
+      }
+    }
+
+    .sheet-backdrop.open .sheet {
+      transform: translateY(0) scale(1);
+    }
+
+    .sheet-grabber {
+      width: 38px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--line-hairline);
+      margin: 0 auto 12px;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .sheet-header h2 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .close-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-bottom: 6px;
+    }
+
+    /* 16px font-size prevents iOS Safari auto-zoom on focus */
+    .input {
+      width: 100%;
+      font-family: inherit;
+      font-size: 16px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line-hairline);
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input:focus {
+      border-color: var(--tint);
+    }
+
+    .field-hint {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      line-height: 1.4;
+    }
+
+    .form-error {
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--danger) 12%, transparent);
+      color: var(--danger);
+      font-size: 13px;
+      line-height: 1.4;
+      display: none;
+    }
+
+    .form-error.visible {
+      display: block;
+    }
+
+    .suggestions {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 0.5px solid var(--line-hairline);
+    }
+
+    .suggestions-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 0 0 8px;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preset-chip {
+      appearance: none;
+      border: 0.5px solid var(--line-hairline);
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .preset-chip:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    /* Manage List */
+    .manage-list {
+      border: 0.5px solid var(--line-hairline);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--bg-canvas);
+      margin-bottom: 14px;
+    }
+
+    .manage-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      background: var(--bg-card);
+    }
+
+    .manage-row + .manage-row {
+      border-top: 0.5px solid var(--line-hairline);
+    }
+
+    .manage-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .manage-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .manage-id {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .manage-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .ios-tip {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-subtle);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    .ios-tip strong {
+      color: var(--ink-primary);
+    }
+
+    /* Video Preview Player Sheet */
+    .player-frame-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000000;
+      margin-bottom: 12px;
+    }
+
+    .player-frame-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .player-title {
+      margin: 0 0 4px;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .player-meta {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+      transform: translateX(-50%) translateY(16px);
+      background: var(--ink-primary);
+      color: var(--bg-card);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+      max-width: calc(100vw - 32px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-row">
+        <div class="brand">
+          <h1>Latest 5</h1>
+          <p class="brand-sub" id="statusSubtitle">Loading channels…</p>
+        </div>
+        <div class="actions">
+          <button class="icon-btn" id="manageBtn" type="button" aria-label="Manage channels" title="Manage channels">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="6" x2="20" y2="6"></line>
+              <line x1="4" y1="12" x2="20" y2="12"></line>
+              <line x1="4" y1="18" x2="20" y2="18"></line>
+              <circle cx="9" cy="6" r="2" fill="currentColor"></circle>
+              <circle cx="15" cy="12" r="2" fill="currentColor"></circle>
+              <circle cx="10" cy="18" r="2" fill="currentColor"></circle>
+            </svg>
+          </button>
+          <button class="icon-btn" id="refreshBtn" type="button" aria-label="Refresh feeds" title="Refresh all">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+              <polyline points="21 3 21 9 15 9"></polyline>
+            </svg>
+          </button>
+          <button class="icon-btn primary" id="openAddBtn" type="button" aria-label="Add channel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Add</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="segmented" role="group" aria-label="View mode">
+          <button class="seg-btn" id="viewGroupedBtn" type="button" aria-pressed="true">By Channel</button>
+          <button class="seg-btn" id="viewTimelineBtn" type="button" aria-pressed="false">Timeline</button>
+        </div>
+        <button class="toggle-pill" id="hideShortsBtn" type="button" aria-pressed="false">Hide Shorts</button>
+      </div>
+
+      <nav class="chip-strip" id="chipStrip" aria-label="Filter by channel"></nav>
+    </div>
+  </header>
+
+  <main id="feedContainer"></main>
+
+  <!-- Add Channel Bottom Sheet -->
+  <div class="sheet-backdrop" id="addSheet" role="dialog" aria-modal="true" aria-labelledby="addSheetTitle">
+    <div class="sheet">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h2 id="addSheetTitle">Add Channel</h2>
+        <button class="close-btn" type="button" data-close-sheet="addSheet" aria-label="Close">&times;</button>
+      </div>
+      <form id="addChannelForm" novalidate>
+        <div class="field">
+          <label for="channelInput">YouTube Channel</label>
+          <input
+            id="channelInput"
+            class="input"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            placeholder="@mkbhd, channel URL, or UC… ID"
+            required
+          />
+          <p class="field-hint">
+            Paste a handle (<code>@veritasium</code>), a channel link, or a <code>UC…</code> channel ID.
+          </p>
+        </div>
+        <div class="field">
+          <label for="channelNameInput">Custom Name (optional)</label>
+          <input
+            id="channelNameInput"
+            class="input"
+            type="text"
+            autocomplete="off"
+            placeholder="Auto-detected from channel"
+          />
+        </div>
+        <div class="form-error" id="addError" role="alert"></div>
+        <button class="btn btn-primary" id="submitAddBtn" type="submit" style="width: 100%;">
+          Add &amp; Fetch Latest 5
+        </button>
+      </form>
+
+      <div class="suggestions">
+        <p class="suggestions-label">Quick Add</p>
+        <div class="preset-row" id="presetRow"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Channels Sheet -->
+  <div class="sheet-backdrop" id="manageSheet" role="dialog" aria-modal="true" aria-labelledby="manageSheetTitle">
+    <div class="sheet">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h2 id="manageSheetTitle">Manage Channels</h2>
+        <button class="close-btn" type="button" data-close-sheet="manageSheet" aria-label="Close">&times;</button>
+      </div>
+
+      <div id="manageListWrap"></div>
+
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="btn btn-secondary btn-sm" id="exportBtn" type="button">Copy Backup JSON</button>
+        <button class="btn btn-secondary btn-sm" id="importBtn" type="button">Import JSON</button>
+        <button class="btn btn-secondary btn-sm" id="clearWatchedBtn" type="button">Clear Watched</button>
+      </div>
+
+      <div class="ios-tip">
+        <strong>Use like a native iOS app:</strong> Open this HTML page in Safari on your iPhone, tap the
+        <strong>Share</strong> button, and choose <strong>Add to Home Screen</strong>. Your channels and cached
+        videos stay saved right on your device.
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline Video Player Sheet -->
+  <div class="sheet-backdrop" id="playerSheet" role="dialog" aria-modal="true" aria-labelledby="playerTitle">
+    <div class="sheet">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-header">
+        <h2 id="playerChannelLabel">Preview</h2>
+        <button class="close-btn" type="button" data-close-sheet="playerSheet" aria-label="Close">&times;</button>
+      </div>
+      <div class="player-frame-wrap" id="playerFrameWrap"></div>
+      <h3 class="player-title" id="playerTitle"></h3>
+      <p class="player-meta" id="playerMeta"></p>
+      <a class="btn btn-primary" id="playerOpenYt" href="#" target="_blank" rel="noopener noreferrer" style="width: 100%;">
+        Open in YouTube
+      </a>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'ios_latest5_channels_v1';
+      const CACHE_KEY = 'ios_latest5_cache_v1';
+      const PREFS_KEY = 'ios_latest5_prefs_v1';
+      const WATCHED_KEY = 'ios_latest5_watched_v1';
+      const MAX_VIDEOS = 5;
+
+      const PRESET_CHANNELS = [
+        { name: 'MKBHD', channelId: 'UCBJycsmduvYEL83R_U4JriQ', handle: '@mkbhd' },
+        { name: 'Veritasium', channelId: 'UCHnyfMqiRRG1u-2MsSQLbXA', handle: '@veritasium' },
+        { name: 'Kurzgesagt', channelId: 'UCsXVk37bltHxD1rDPwtNM8Q', handle: '@kurzgesagt' },
+        { name: 'Fireship', channelId: 'UCsBjURrPoezykLs9EqgamOA', handle: '@fireship' }
+      ];
+
+      const AVATAR_PALETTE = [
+        '#e52d27', '#007aff', '#34c759', '#ff9500',
+        '#af52de', '#ff2d55', '#5856d6', '#00a896'
+      ];
+
+      const state = {
+        channels: [],
+        cache: {},      // channelKey -> { videos: [], fetchedAt: number, error: string|null }
+        loading: {},    // channelKey -> boolean
+        watched: new Set(),
+        selectedChannel: 'all',
+        viewMode: 'grouped', // 'grouped' | 'timeline'
+        hideShorts: false,
+        lastSync: null
+      };
+
+      // DOM refs
+      const statusSubtitle = document.getElementById('statusSubtitle');
+      const chipStrip = document.getElementById('chipStrip');
+      const feedContainer = document.getElementById('feedContainer');
+      const refreshBtn = document.getElementById('refreshBtn');
+      const openAddBtn = document.getElementById('openAddBtn');
+      const manageBtn = document.getElementById('manageBtn');
+      const viewGroupedBtn = document.getElementById('viewGroupedBtn');
+      const viewTimelineBtn = document.getElementById('viewTimelineBtn');
+      const hideShortsBtn = document.getElementById('hideShortsBtn');
+      const addChannelForm = document.getElementById('addChannelForm');
+      const channelInput = document.getElementById('channelInput');
+      const channelNameInput = document.getElementById('channelNameInput');
+      const submitAddBtn = document.getElementById('submitAddBtn');
+      const addError = document.getElementById('addError');
+      const presetRow = document.getElementById('presetRow');
+      const manageListWrap = document.getElementById('manageListWrap');
+      const playerFrameWrap = document.getElementById('playerFrameWrap');
+      const playerChannelLabel = document.getElementById('playerChannelLabel');
+      const playerTitle = document.getElementById('playerTitle');
+      const playerMeta = document.getElementById('playerMeta');
+      const playerOpenYt = document.getElementById('playerOpenYt');
+      const toastEl = document.getElementById('toast');
+
+      let toastTimer = null;
+
+      /* ---------------- Storage Helpers ---------------- */
+      function safeReadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function safeWriteJSON(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch {
+          // Ignore quota/private-mode errors
+        }
+      }
+
+      function loadState() {
+        const savedChannels = safeReadJSON(STORAGE_KEY, null);
+        if (Array.isArray(savedChannels)) {
+          state.channels = savedChannels;
+        } else {
+          // Starter channels on very first launch (easily removable)
+          state.channels = [
+            makeChannelRecord(PRESET_CHANNELS[0]),
+            makeChannelRecord(PRESET_CHANNELS[1])
+          ];
+          saveChannels();
+        }
+
+        const savedCache = safeReadJSON(CACHE_KEY, {});
+        if (savedCache && typeof savedCache === 'object') {
+          state.cache = savedCache;
+        }
+
+        const prefs = safeReadJSON(PREFS_KEY, {});
+        if (prefs.viewMode === 'timeline' || prefs.viewMode === 'grouped') {
+          state.viewMode = prefs.viewMode;
+        }
+        state.hideShorts = Boolean(prefs.hideShorts);
+
+        const watchedArr = safeReadJSON(WATCHED_KEY, []);
+        if (Array.isArray(watchedArr)) {
+          state.watched = new Set(watchedArr);
+        }
+      }
+
+      function saveChannels() {
+        safeWriteJSON(STORAGE_KEY, state.channels);
+      }
+
+      function saveCache() {
+        safeWriteJSON(CACHE_KEY, state.cache);
+      }
+
+      function savePrefs() {
+        safeWriteJSON(PREFS_KEY, {
+          viewMode: state.viewMode,
+          hideShorts: state.hideShorts
+        });
+      }
+
+      function saveWatched() {
+        safeWriteJSON(WATCHED_KEY, Array.from(state.watched).slice(-300));
+      }
+
+      function makeChannelRecord({ name, channelId = '', feedUrl = '', handle = '' }) {
+        const resolvedFeed = feedUrl || (channelId
+          ? `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`
+          : handle
+            ? `https://www.youtube.com/${handle.startsWith('@') ? handle : '@' + handle}`
+            : '');
+        const key = channelId || resolvedFeed.toLowerCase();
+        return {
+          key,
+          name: name || handle || channelId || 'Channel',
+          channelId,
+          feedUrl: resolvedFeed,
+          handle,
+          color: pickColor(name || key)
+        };
+      }
+
+      function pickColor(str) {
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) {
+          hash = ((hash << 5) - hash) + str.charCodeAt(i);
+          hash |= 0;
+        }
+        return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
+      }
+
+      /* ---------------- Input Parsing ---------------- */
+      function parseChannelInput(raw) {
+        const trimmed = (raw || '').trim();
+        if (!trimmed) {
+          throw new Error('Please enter a YouTube @handle, channel URL, or UC… channel ID.');
+        }
+
+        // Direct UC channel ID (24 chars starting with UC)
+        if (/^UC[\w-]{22}$/.test(trimmed)) {
+          return {
+            channelId: trimmed,
+            feedUrl: `https://www.youtube.com/feeds/videos.xml?channel_id=${trimmed}`,
+            handle: '',
+            fallbackName: trimmed
+          };
+        }
+
+        // Direct @handle or plain handle word
+        if (/^@[\w.-]{2,60}$/.test(trimmed)) {
+          return {
+            channelId: '',
+            feedUrl: `https://www.youtube.com/${trimmed}`,
+            handle: trimmed,
+            fallbackName: trimmed
+          };
+        }
+
+        // URL parsing
+        let candidate = trimmed;
+        if (!/^https?:\/\//i.test(candidate)) {
+          if (candidate.includes('youtube.com') || candidate.includes('youtu.be')) {
+            candidate = 'https://' + candidate;
+          } else if (/^[\w.-]{2,60}$/.test(candidate)) {
+            const handle = '@' + candidate;
+            return {
+              channelId: '',
+              feedUrl: `https://www.youtube.com/${handle}`,
+              handle,
+              fallbackName: handle
+            };
+          } else {
+            throw new Error('Unrecognized input. Paste a YouTube channel URL, @handle, or UC… ID.');
+          }
+        }
+
+        let url;
+        try {
+          url = new URL(candidate);
+        } catch {
+          throw new Error('That does not look like a valid URL or handle.');
+        }
+
+        const host = url.hostname.replace(/^www\.|^m\./i, '').toLowerCase();
+        const path = url.pathname.replace(/\/+$/, '');
+
+        // YouTube RSS feed URL directly
+        if (host === 'youtube.com' && path === '/feeds/videos.xml') {
+          const cid = url.searchParams.get('channel_id') || '';
+          return {
+            channelId: cid,
+            feedUrl: url.toString(),
+            handle: '',
+            fallbackName: cid || 'YouTube Feed'
+          };
+        }
+
+        if (host === 'youtube.com') {
+          // /channel/UC...
+          const chanMatch = path.match(/^\/channel\/(UC[\w-]{22})/i);
+          if (chanMatch) {
+            const cid = chanMatch[1];
+            return {
+              channelId: cid,
+              feedUrl: `https://www.youtube.com/feeds/videos.xml?channel_id=${cid}`,
+              handle: '',
+              fallbackName: cid
+            };
+          }
+
+          // /@handle(/videos|/shorts|/featured...)
+          const handleMatch = path.match(/^\/(@[\w.-]+)/);
+          if (handleMatch) {
+            const handle = handleMatch[1];
+            return {
+              channelId: '',
+              feedUrl: `https://www.youtube.com/${handle}`,
+              handle,
+              fallbackName: handle
+            };
+          }
+
+          // /c/name or /user/name
+          const legacyMatch = path.match(/^\/(c|user)\/([\w.-]+)/i);
+          if (legacyMatch) {
+            const cleanUrl = `https://www.youtube.com/${legacyMatch[1]}/${legacyMatch[2]}`;
+            return {
+              channelId: '',
+              feedUrl: cleanUrl,
+              handle: legacyMatch[2],
+              fallbackName: legacyMatch[2]
+            };
+          }
+        }
+
+        // Allow arbitrary RSS/Atom feed URLs as a bonus
+        return {
+          channelId: '',
+          feedUrl: url.toString(),
+          handle: '',
+          fallbackName: host
+        };
+      }
+
+      /* ---------------- Feed Fetching Pipeline ---------------- */
+      function decodeHtmlText(str) {
+        if (!str) return '';
+        const doc = new DOMParser().parseFromString(str, 'text/html');
+        return (doc.body && doc.body.textContent) ? doc.body.textContent.trim() : str;
+      }
+
+      function extractVideoId(link, guid) {
+        const sources = [link || '', guid || ''];
+        for (const s of sources) {
+          const m1 = s.match(/[?&]v=([\w-]{11})/);
+          if (m1) return m1[1];
+          const m2 = s.match(/\/shorts\/([\w-]{11})/);
+          if (m2) return m2[1];
+          const m3 = s.match(/youtu\.be\/([\w-]{11})/);
+          if (m3) return m3[1];
+          const m4 = s.match(/yt:video:([\w-]{11})/);
+          if (m4) return m4[1];
+        }
+        return '';
+      }
+
+      function parseUtcDate(str) {
+        if (!str) return 0;
+        // rss2json returns "YYYY-MM-DD HH:mm:ss" in UTC without timezone suffix
+        const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(str)
+          ? str.replace(' ', 'T') + 'Z'
+          : str;
+        const ts = Date.parse(normalized);
+        return Number.isNaN(ts) ? 0 : ts;
+      }
+
+      async function fetchWithTimeout(url, timeoutMs = 10000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          return await fetch(url, { signal: controller.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function fetchViaRss2Json(targetUrl, retry = true) {
+        const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(targetUrl)}`;
+        const res = await fetchWithTimeout(apiUrl, 11000);
+
+        if ((res.status === 423 || res.status === 503) && retry) {
+          const waitSec = Math.min(Number(res.headers.get('Retry-After')) || 2, 4);
+          await new Promise(r => setTimeout(r, waitSec * 1000));
+          return fetchViaRss2Json(targetUrl, false);
+        }
+
+        const data = await res.json();
+        if (!res.ok || data.status !== 'ok') {
+          throw new Error(data.message || `rss2json HTTP ${res.status}`);
+        }
+
+        const feedTitle = decodeHtmlText(data.feed?.title || '');
+        const resolvedFeedUrl = data.feed?.url || targetUrl;
+        const cidMatch = resolvedFeedUrl.match(/channel_id=(UC[\w-]{22})/);
+
+        const videos = (data.items || []).map(item => {
+          const link = item.link || '';
+          const videoId = extractVideoId(link, item.guid);
+          const isShort = /\/shorts\//i.test(link);
+          const thumb = videoId
+            ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+            : (item.thumbnail || '');
+          return {
+            id: videoId || item.guid || link,
+            videoId,
+            title: decodeHtmlText(item.title || 'Untitled video'),
+            link: link || (videoId ? `https://www.youtube.com/watch?v=${videoId}` : ''),
+            thumbnail: thumb,
+            publishedAt: parseUtcDate(item.pubDate),
+            isShort
+          };
+        });
+
+        return {
+          title: feedTitle,
+          channelId: cidMatch ? cidMatch[1] : '',
+          feedUrl: resolvedFeedUrl,
+          videos
+        };
+      }
+
+      function parseAtomXml(xmlText, fallbackFeedUrl) {
+        const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+        if (doc.querySelector('parsererror')) {
+          throw new Error('Invalid XML feed response');
+        }
+        const feedTitle = (doc.querySelector('feed > title')?.textContent || '').trim();
+        const entries = Array.from(doc.querySelectorAll('entry'));
+        const videos = entries.map(entry => {
+          const title = (entry.querySelector('title')?.textContent || 'Untitled video').trim();
+          const published = (entry.querySelector('published')?.textContent || entry.querySelector('updated')?.textContent || '').trim();
+          const linkEl = entry.querySelector('link[rel="alternate"]') || entry.querySelector('link');
+          const link = linkEl ? (linkEl.getAttribute('href') || '') : '';
+          const idNode = entry.getElementsByTagNameNS('*', 'videoId')[0];
+          const guid = (entry.querySelector('id')?.textContent || '').trim();
+          const videoId = (idNode?.textContent || '').trim() || extractVideoId(link, guid);
+          const mediaThumb = entry.getElementsByTagNameNS('*', 'thumbnail')[0]?.getAttribute('url') || '';
+          const isShort = /\/shorts\//i.test(link);
+          return {
+            id: videoId || guid || link,
+            videoId,
+            title,
+            link: link || (videoId ? `https://www.youtube.com/watch?v=${videoId}` : ''),
+            thumbnail: videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : mediaThumb,
+            publishedAt: parseUtcDate(published),
+            isShort
+          };
+        });
+
+        const cidNode = doc.getElementsByTagNameNS('*', 'channelId')[0];
+        const channelId = (cidNode?.textContent || '').trim();
+
+        return {
+          title: feedTitle,
+          channelId,
+          feedUrl: channelId ? `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}` : fallbackFeedUrl,
+          videos
+        };
+      }
+
+      async function fetchXmlViaProxy(xmlUrl) {
+        const proxies = [
+          url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+          url => `https://corsproxy.io/?url=${encodeURIComponent(url)}`
+        ];
+        let lastErr = null;
+        for (const build of proxies) {
+          try {
+            const res = await fetchWithTimeout(build(xmlUrl), 10000);
+            if (!res.ok) throw new Error(`Proxy HTTP ${res.status}`);
+            const text = await res.text();
+            if (!text.includes('<entry') && !text.includes('<feed')) {
+              throw new Error('Response was not an Atom feed');
+            }
+            return parseAtomXml(text, xmlUrl);
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error('XML proxy fetch failed');
+      }
+
+      async function resolveChannelIdFromHtml(channelPageUrl) {
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(channelPageUrl)}`;
+        const res = await fetchWithTimeout(proxyUrl, 10000);
+        if (!res.ok) throw new Error('Could not resolve channel page');
+        const html = await res.text();
+        const patterns = [
+          /feeds\/videos\.xml\?channel_id=(UC[\w-]{22})/,
+          /"externalId":"(UC[\w-]{22})"/,
+          /"channelId":"(UC[\w-]{22})"/
+        ];
+        for (const rx of patterns) {
+          const m = html.match(rx);
+          if (m) return m[1];
+        }
+        throw new Error('Channel ID not found on page');
+      }
+
+      async function fetchChannelFeed(channel) {
+        const xmlFeedUrl = channel.channelId
+          ? `https://www.youtube.com/feeds/videos.xml?channel_id=${channel.channelId}`
+          : (/feeds\/videos\.xml/i.test(channel.feedUrl) ? channel.feedUrl : '');
+
+        const primaryTarget = xmlFeedUrl || channel.feedUrl;
+        let lastError = null;
+
+        // 1. Primary: rss2json (CORS-native JSON, resolves both XML feeds and @handle URLs)
+        try {
+          const result = await fetchViaRss2Json(primaryTarget);
+          if (result.videos.length > 0 || result.title) {
+            return result;
+          }
+        } catch (err) {
+          lastError = err;
+        }
+
+        // 2. Fallback: XML feed via CORS proxy
+        let fallbackXml = xmlFeedUrl;
+        if (!fallbackXml && /youtube\.com/i.test(channel.feedUrl)) {
+          try {
+            const resolvedId = await resolveChannelIdFromHtml(channel.feedUrl);
+            fallbackXml = `https://www.youtube.com/feeds/videos.xml?channel_id=${resolvedId}`;
+          } catch (err) {
+            lastError = err;
+          }
+        }
+
+        if (fallbackXml) {
+          try {
+            return await fetchXmlViaProxy(fallbackXml);
+          } catch (err) {
+            lastError = err;
+          }
+        }
+
+        throw lastError || new Error('Could not reach feed right now.');
+      }
+
+      /* ---------------- Refresh Flow ---------------- */
+      async function refreshChannel(channel) {
+        state.loading[channel.key] = true;
+        render();
+
+        try {
+          const result = await fetchChannelFeed(channel);
+
+          // Upgrade channel metadata when auto-discovered
+          let changed = false;
+          if (!channel.customName && result.title && channel.name !== result.title) {
+            channel.name = result.title;
+            channel.color = pickColor(channel.name);
+            changed = true;
+          }
+          if (result.channelId && !channel.channelId) {
+            channel.channelId = result.channelId;
+            channel.feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${result.channelId}`;
+            changed = true;
+          }
+          if (changed) saveChannels();
+
+          state.cache[channel.key] = {
+            videos: result.videos.slice(0, 15),
+            fetchedAt: Date.now(),
+            error: null
+          };
+          state.lastSync = Date.now();
+          saveCache();
+        } catch (err) {
+          const existing = state.cache[channel.key];
+          state.cache[channel.key] = {
+            videos: existing?.videos || [],
+            fetchedAt: existing?.fetchedAt || 0,
+            error: err?.message || 'Unable to fetch videos.'
+          };
+        } finally {
+          state.loading[channel.key] = false;
+          render();
+        }
+      }
+
+      async function refreshAll() {
+        if (state.channels.length === 0) {
+          render();
+          return;
+        }
+        refreshBtn.classList.add('spinning');
+        await Promise.allSettled(state.channels.map(ch => refreshChannel(ch)));
+        refreshBtn.classList.remove('spinning');
+        updateSubtitle();
+      }
+
+      /* ---------------- Formatting ---------------- */
+      function formatRelativeTime(ts) {
+        if (!ts) return '';
+        const diffSec = Math.floor((Date.now() - ts) / 1000);
+        if (diffSec < 60) return 'Just now';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin}m ago`;
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return `${diffHr}h ago`;
+        const diffDay = Math.floor(diffHr / 24);
+        if (diffDay < 14) return `${diffDay}d ago`;
+        return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      }
+
+      function getInitials(name) {
+        const clean = (name || 'YT').replace(/^@/, '').trim();
+        const parts = clean.split(/\s+/).filter(Boolean);
+        if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+        return clean.slice(0, 2).toUpperCase();
+      }
+
+      function getChannelVideos(channel) {
+        const entry = state.cache[channel.key];
+        const all = entry?.videos || [];
+        const filtered = state.hideShorts ? all.filter(v => !v.isShort) : all;
+        return filtered.slice(0, MAX_VIDEOS);
+      }
+
+      /* ---------------- UI Rendering ---------------- */
+      function updateSubtitle() {
+        const count = state.channels.length;
+        const anyLoading = Object.values(state.loading).some(Boolean);
+        if (count === 0) {
+          statusSubtitle.textContent = 'No channels added yet';
+          return;
+        }
+        const label = `${count} ${count === 1 ? 'channel' : 'channels'}`;
+        if (anyLoading) {
+          statusSubtitle.textContent = `${label} · Refreshing…`;
+          return;
+        }
+        const latestFetch = state.channels.reduce((max, ch) => {
+          const t = state.cache[ch.key]?.fetchedAt || 0;
+          return t > max ? t : max;
+        }, state.lastSync || 0);
+        statusSubtitle.textContent = latestFetch
+          ? `${label} · Updated ${formatRelativeTime(latestFetch)}`
+          : `${label} · Ready`;
+      }
+
+      function renderChips() {
+        chipStrip.replaceChildren();
+        if (state.channels.length === 0) return;
+
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = `chip${state.selectedChannel === 'all' ? ' active' : ''}`;
+        allBtn.textContent = 'All';
+        allBtn.addEventListener('click', () => {
+          state.selectedChannel = 'all';
+          render();
+        });
+        chipStrip.appendChild(allBtn);
+
+        for (const ch of state.channels) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `chip${state.selectedChannel === ch.key ? ' active' : ''}`;
+
+          const dot = document.createElement('span');
+          const hasErr = Boolean(state.cache[ch.key]?.error);
+          dot.className = `chip-dot${hasErr ? ' error' : ''}`;
+          if (!hasErr && state.selectedChannel !== ch.key) {
+            dot.style.background = ch.color;
+            dot.style.opacity = '1';
+          }
+
+          const label = document.createElement('span');
+          label.textContent = ch.name;
+
+          btn.append(dot, label);
+          btn.addEventListener('click', () => {
+            state.selectedChannel = ch.key;
+            render();
+          });
+          chipStrip.appendChild(btn);
+        }
+      }
+
+      function createVideoRow(video, channel, showChannelName) {
+        const row = document.createElement('article');
+        const isWatched = state.watched.has(video.id);
+        row.className = `video-item${isWatched ? ' watched' : ''}`;
+
+        const markWatched = () => {
+          if (!state.watched.has(video.id)) {
+            state.watched.add(video.id);
+            saveWatched();
+            row.classList.add('watched');
+          }
+        };
+
+        // Thumbnail link -> opens YouTube directly (iOS Universal Link)
+        const thumbLink = document.createElement('a');
+        thumbLink.className = 'thumb-link';
+        thumbLink.href = video.link || '#';
+        thumbLink.target = '_blank';
+        thumbLink.rel = 'noopener noreferrer';
+        thumbLink.setAttribute('aria-label', `Open ${video.title} on YouTube`);
+        thumbLink.addEventListener('click', markWatched);
+
+        if (video.thumbnail) {
+          const img = document.createElement('img');
+          img.className = 'thumb';
+          img.src = video.thumbnail;
+          img.alt = '';
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          img.addEventListener('error', () => {
+            img.replaceWith(createThumbFallback());
+          });
+          thumbLink.appendChild(img);
+        } else {
+          thumbLink.appendChild(createThumbFallback());
+        }
+
+        if (video.isShort) {
+          const badge = document.createElement('span');
+          badge.className = 'badge-short';
+          badge.textContent = 'Short';
+          thumbLink.appendChild(badge);
+        }
+
+        // Body
+        const body = document.createElement('div');
+        body.className = 'video-body';
+
+        const titleLink = document.createElement('a');
+        titleLink.className = 'video-link';
+        titleLink.href = video.link || '#';
+        titleLink.target = '_blank';
+        titleLink.rel = 'noopener noreferrer';
+        titleLink.addEventListener('click', markWatched);
+
+        const titleEl = document.createElement('h3');
+        titleEl.className = 'video-title';
+        titleEl.textContent = video.title;
+        titleLink.appendChild(titleEl);
+
+        const footer = document.createElement('div');
+        footer.className = 'video-footer';
+
+        const meta = document.createElement('span');
+        meta.className = 'video-meta';
+        const timeStr = formatRelativeTime(video.publishedAt);
+        const parts = [];
+        if (showChannelName && channel) parts.push(channel.name);
+        if (timeStr) parts.push(timeStr);
+        if (isWatched) parts.push('Watched');
+        meta.textContent = parts.join(' · ') || 'Recent upload';
+
+        footer.appendChild(meta);
+
+        if (video.videoId) {
+          const previewBtn = document.createElement('button');
+          previewBtn.type = 'button';
+          previewBtn.className = 'watch-inline-btn';
+          previewBtn.textContent = 'Play';
+          previewBtn.setAttribute('aria-label', `Play ${video.title} inline`);
+          previewBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            markWatched();
+            openPlayer(video, channel);
+          });
+          footer.appendChild(previewBtn);
+        }
+
+        body.append(titleLink, footer);
+        row.append(thumbLink, body);
+        return row;
+      }
+
+      function createThumbFallback() {
+        const div = document.createElement('div');
+        div.className = 'thumb-fallback';
+        div.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>';
+        return div;
+      }
+
+      function createSkeletonCard() {
+        const card = document.createElement('div');
+        card.className = 'card-group';
+        for (let i = 0; i < 3; i++) {
+          const row = document.createElement('div');
+          row.className = 'skeleton-row';
+          row.innerHTML = `
+            <div class="skel skel-thumb"></div>
+            <div class="skel-lines">
+              <div class="skel skel-line"></div>
+              <div class="skel skel-line short"></div>
+            </div>
+          `;
+          card.appendChild(row);
+        }
+        return card;
+      }
+
+      function createErrorNotice(channel, errorMsg) {
+        const box = document.createElement('div');
+        box.className = 'notice-box';
+
+        const title = document.createElement('div');
+        title.className = 'notice-title';
+        title.textContent = 'Could not load feed right now';
+
+        const text = document.createElement('p');
+        text.className = 'notice-text';
+        const isNetwork = /failed to fetch|abort|network/i.test(errorMsg || '');
+        text.textContent = isNetwork
+          ? 'Network access may be blocked in an embedded preview or offline. Save and open this HTML file in iOS Safari to fetch live YouTube videos.'
+          : (errorMsg || 'Feed temporarily unavailable. Try refreshing in a moment.');
+
+        const actions = document.createElement('div');
+        actions.className = 'notice-actions';
+
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'btn btn-secondary btn-sm';
+        retryBtn.textContent = 'Retry';
+        retryBtn.addEventListener('click', () => refreshChannel(channel));
+        actions.appendChild(retryBtn);
+
+        const openLink = document.createElement('a');
+        openLink.className = 'btn btn-secondary btn-sm';
+        openLink.href = channel.channelId
+          ? `https://www.youtube.com/channel/${channel.channelId}/videos`
+          : channel.feedUrl;
+        openLink.target = '_blank';
+        openLink.rel = 'noopener noreferrer';
+        openLink.textContent = 'Open on YouTube';
+        actions.appendChild(openLink);
+
+        box.append(title, text, actions);
+        return box;
+      }
+
+      function renderFeed() {
+        feedContainer.replaceChildren();
+
+        if (state.channels.length === 0) {
+          const empty = document.createElement('section');
+          empty.className = 'empty-state';
+          empty.innerHTML = `
+            <div class="empty-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+            </div>
+            <h2>Follow Your Channels</h2>
+            <p>Add any YouTube channel to see its 5 latest videos in a clean, algorithm-free iOS feed.</p>
+          `;
+          const cta = document.createElement('button');
+          cta.type = 'button';
+          cta.className = 'btn btn-primary';
+          cta.textContent = '+ Add First Channel';
+          cta.addEventListener('click', () => openSheet('addSheet'));
+          empty.appendChild(cta);
+          feedContainer.appendChild(empty);
+          return;
+        }
+
+        const visibleChannels = state.selectedChannel === 'all'
+          ? state.channels
+          : state.channels.filter(c => c.key === state.selectedChannel);
+
+        if (visibleChannels.length === 0) {
+          state.selectedChannel = 'all';
+          render();
+          return;
+        }
+
+        // Timeline mode: merge each channel's 5 latest videos chronologically
+        if (state.viewMode === 'timeline' && visibleChannels.length > 1) {
+          const merged = [];
+          let anyLoading = false;
+          for (const ch of visibleChannels) {
+            if (state.loading[ch.key]) anyLoading = true;
+            for (const v of getChannelVideos(ch)) {
+              merged.push({ video: v, channel: ch });
+            }
+          }
+          merged.sort((a, b) => (b.video.publishedAt || 0) - (a.video.publishedAt || 0));
+
+          const section = document.createElement('section');
+          section.className = 'channel-section';
+
+          const header = document.createElement('div');
+          header.className = 'section-header';
+          const h2 = document.createElement('h2');
+          h2.className = 'section-title';
+          h2.textContent = 'Latest Across Channels';
+          const meta = document.createElement('span');
+          meta.className = 'section-meta';
+          meta.textContent = `${merged.length} videos`;
+          header.append(h2, meta);
+          section.appendChild(header);
+
+          if (merged.length === 0 && anyLoading) {
+            section.appendChild(createSkeletonCard());
+          } else if (merged.length === 0) {
+            const card = document.createElement('div');
+            card.className = 'card-group';
+            card.appendChild(createErrorNotice(visibleChannels[0], state.cache[visibleChannels[0].key]?.error));
+            section.appendChild(card);
+          } else {
+            const card = document.createElement('div');
+            card.className = 'card-group';
+            for (const entry of merged) {
+              card.appendChild(createVideoRow(entry.video, entry.channel, true));
+            }
+            section.appendChild(card);
+          }
+
+          feedContainer.appendChild(section);
+          return;
+        }
+
+        // Grouped By Channel mode (5 latest per channel)
+        for (const ch of visibleChannels) {
+          const section = document.createElement('section');
+          section.className = 'channel-section';
+
+          const header = document.createElement('div');
+          header.className = 'section-header';
+
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'section-title-wrap';
+
+          const avatar = document.createElement('span');
+          avatar.className = 'avatar';
+          avatar.style.background = ch.color || pickColor(ch.name);
+          avatar.textContent = getInitials(ch.name);
+
+          const h2 = document.createElement('h2');
+          h2.className = 'section-title';
+          h2.textContent = ch.name;
+
+          titleWrap.append(avatar, h2);
+
+          const actions = document.createElement('div');
+          actions.className = 'section-actions';
+
+          const videos = getChannelVideos(ch);
+          const isLoading = Boolean(state.loading[ch.key]);
+          const errorMsg = state.cache[ch.key]?.error;
+
+          const countEl = document.createElement('span');
+          countEl.className = 'section-meta';
+          countEl.textContent = isLoading ? 'Syncing…' : `${videos.length} latest`;
+
+          const reloadBtn = document.createElement('button');
+          reloadBtn.type = 'button';
+          reloadBtn.className = 'mini-btn';
+          reloadBtn.textContent = 'Refresh';
+          reloadBtn.addEventListener('click', () => refreshChannel(ch));
+
+          actions.append(countEl, reloadBtn);
+          header.append(titleWrap, actions);
+          section.appendChild(header);
+
+          if (isLoading && videos.length === 0) {
+            section.appendChild(createSkeletonCard());
+          } else if (videos.length === 0 && errorMsg) {
+            const card = document.createElement('div');
+            card.className = 'card-group';
+            card.appendChild(createErrorNotice(ch, errorMsg));
+            section.appendChild(card);
+          } else if (videos.length === 0) {
+            const card = document.createElement('div');
+            card.className = 'card-group';
+            const notice = document.createElement('div');
+            notice.className = 'notice-box';
+            const p = document.createElement('p');
+            p.className = 'notice-text';
+            p.textContent = state.hideShorts
+              ? 'No full-length videos found among the latest uploads (Shorts are hidden).'
+              : 'No videos returned for this channel yet.';
+            notice.appendChild(p);
+            card.appendChild(notice);
+            section.appendChild(card);
+          } else {
+            const card = document.createElement('div');
+            card.className = 'card-group';
+            for (const video of videos) {
+              card.appendChild(createVideoRow(video, ch, false));
+            }
+            section.appendChild(card);
+          }
+
+          feedContainer.appendChild(section);
+        }
+      }
+
+      function renderPresets() {
+        presetRow.replaceChildren();
+        for (const preset of PRESET_CHANNELS) {
+          const exists = state.channels.some(
+            c => c.channelId === preset.channelId || c.key === preset.channelId
+          );
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'preset-chip';
+          btn.disabled = exists;
+          btn.textContent = exists ? `✓ ${preset.name}` : `+ ${preset.name}`;
+          btn.addEventListener('click', async () => {
+            const record = makeChannelRecord(preset);
+            state.channels.unshift(record);
+            saveChannels();
+            state.selectedChannel = 'all';
+            closeSheet('addSheet');
+            showToast(`Added ${record.name}`);
+            render();
+            await refreshChannel(record);
+          });
+          presetRow.appendChild(btn);
+        }
+      }
+
+      function renderManageList() {
+        manageListWrap.replaceChildren();
+        if (state.channels.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'field-hint';
+          p.style.marginBottom = '14px';
+          p.textContent = 'No channels saved yet. Tap + Add to add your first YouTube channel.';
+          manageListWrap.appendChild(p);
+          return;
+        }
+
+        const list = document.createElement('div');
+        list.className = 'manage-list';
+
+        state.channels.forEach((ch, idx) => {
+          const row = document.createElement('div');
+          row.className = 'manage-row';
+
+          const info = document.createElement('div');
+          info.className = 'manage-info';
+          const name = document.createElement('div');
+          name.className = 'manage-name';
+          name.textContent = ch.name;
+          const id = document.createElement('div');
+          id.className = 'manage-id';
+          id.textContent = ch.handle || ch.channelId || ch.feedUrl;
+          info.append(name, id);
+
+          const ctrls = document.createElement('div');
+          ctrls.className = 'manage-controls';
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = 'mini-btn';
+          upBtn.textContent = '↑';
+          upBtn.disabled = idx === 0;
+          upBtn.setAttribute('aria-label', `Move ${ch.name} up`);
+          upBtn.addEventListener('click', () => moveChannel(idx, -1));
+
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.className = 'mini-btn';
+          downBtn.textContent = '↓';
+          downBtn.disabled = idx === state.channels.length - 1;
+          downBtn.setAttribute('aria-label', `Move ${ch.name} down`);
+          downBtn.addEventListener('click', () => moveChannel(idx, 1));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'mini-btn danger';
+          delBtn.textContent = 'Remove';
+          delBtn.addEventListener('click', () => removeChannel(ch.key));
+
+          ctrls.append(upBtn, downBtn, delBtn);
+          row.append(info, ctrls);
+          list.appendChild(row);
+        });
+
+        manageListWrap.appendChild(list);
+      }
+
+      function renderControls() {
+        viewGroupedBtn.setAttribute('aria-pressed', String(state.viewMode === 'grouped'));
+        viewTimelineBtn.setAttribute('aria-pressed', String(state.viewMode === 'timeline'));
+        hideShortsBtn.setAttribute('aria-pressed', String(state.hideShorts));
+      }
+
+      function render() {
+        updateSubtitle();
+        renderControls();
+        renderChips();
+        renderFeed();
+      }
+
+      /* ---------------- Channel Actions ---------------- */
+      function moveChannel(index, delta) {
+        const target = index + delta;
+        if (target < 0 || target >= state.channels.length) return;
+        const [item] = state.channels.splice(index, 1);
+        state.channels.splice(target, 0, item);
+        saveChannels();
+        renderManageList();
+        render();
+      }
+
+      function removeChannel(key) {
+        const idx = state.channels.findIndex(c => c.key === key);
+        if (idx === -1) return;
+        const [removed] = state.channels.splice(idx, 1);
+        delete state.cache[key];
+        if (state.selectedChannel === key) state.selectedChannel = 'all';
+        saveChannels();
+        saveCache();
+        renderManageList();
+        render();
+        showToast(`Removed ${removed.name}`);
+      }
+
+      async function handleAddSubmit(event) {
+        event.preventDefault();
+        setAddError('');
+
+        let parsed;
+        try {
+          parsed = parseChannelInput(channelInput.value);
+        } catch (err) {
+          setAddError(err.message);
+          return;
+        }
+
+        const customName = channelNameInput.value.trim();
+        const candidate = makeChannelRecord({
+          name: customName || parsed.fallbackName,
+          channelId: parsed.channelId,
+          feedUrl: parsed.feedUrl,
+          handle: parsed.handle
+        });
+        if (customName) candidate.customName = true;
+
+        const duplicate = state.channels.find(c =>
+          c.key === candidate.key ||
+          (candidate.channelId && c.channelId === candidate.channelId) ||
+          c.feedUrl.toLowerCase() === candidate.feedUrl.toLowerCase()
+        );
+        if (duplicate) {
+          setAddError(`"${duplicate.name}" is already in your list.`);
+          return;
+        }
+
+        submitAddBtn.disabled = true;
+        submitAddBtn.textContent = 'Fetching latest 5…';
+
+        try {
+          const result = await fetchChannelFeed(candidate);
+          if (!customName && result.title) {
+            candidate.name = result.title;
+            candidate.color = pickColor(candidate.name);
+          }
+          if (result.channelId) {
+            candidate.channelId = result.channelId;
+            candidate.key = result.channelId;
+            candidate.feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${result.channelId}`;
+          }
+
+          // Re-check duplicate after resolving handle -> UC ID
+          const resolvedDup = state.channels.find(c =>
+            c.key === candidate.key || (candidate.channelId && c.channelId === candidate.channelId)
+          );
+          if (resolvedDup) {
+            setAddError(`"${resolvedDup.name}" is already in your list.`);
+            return;
+          }
+
+          state.channels.unshift(candidate);
+          state.cache[candidate.key] = {
+            videos: result.videos.slice(0, 15),
+            fetchedAt: Date.now(),
+            error: null
+          };
+          saveChannels();
+          saveCache();
+
+          channelInput.value = '';
+          channelNameInput.value = '';
+          state.selectedChannel = 'all';
+          closeSheet('addSheet');
+          render();
+          showToast(`Added ${candidate.name} (${Math.min(result.videos.length, MAX_VIDEOS)} videos)`);
+        } catch (err) {
+          // Allow saving the channel even if offline or preview sandbox blocks external fetch
+          const isNetwork = /failed to fetch|abort|network/i.test(err?.message || '');
+          if (isNetwork) {
+            state.channels.unshift(candidate);
+            state.cache[candidate.key] = {
+              videos: [],
+              fetchedAt: 0,
+              error: err?.message || 'Offline or blocked in preview'
+            };
+            saveChannels();
+            saveCache();
+            channelInput.value = '';
+            channelNameInput.value = '';
+            closeSheet('addSheet');
+            render();
+            showToast(`Saved ${candidate.name} (refresh in Safari)`);
+          } else {
+            setAddError(
+              `Could not load that channel (${err?.message || 'unknown error'}). ` +
+              `Tip: In YouTube iOS, tap the channel → More → Share → Copy channel ID (starts with UC…).`
+            );
+          }
+        } finally {
+          submitAddBtn.disabled = false;
+          submitAddBtn.textContent = 'Add & Fetch Latest 5';
+        }
+      }
+
+      function setAddError(msg) {
+        addError.textContent = msg;
+        addError.classList.toggle('visible', Boolean(msg));
+      }
+
+      /* ---------------- Sheets & Player ---------------- */
+      function openSheet(id) {
+        if (id === 'addSheet') {
+          setAddError('');
+          renderPresets();
+          setTimeout(() => channelInput.focus(), 220);
+        } else if (id === 'manageSheet') {
+          renderManageList();
+        }
+        document.getElementById(id).classList.add('open');
+      }
+
+      function closeSheet(id) {
+        document.getElementById(id).classList.remove('open');
+        if (id === 'playerSheet') {
+          playerFrameWrap.replaceChildren();
+        }
+      }
+
+      function openPlayer(video, channel) {
+        playerChannelLabel.textContent = channel ? channel.name : 'Video Preview';
+        playerTitle.textContent = video.title;
+        playerMeta.textContent = video.publishedAt
+          ? `Published ${new Date(video.publishedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
+          : 'YouTube Video';
+        playerOpenYt.href = video.link || `https://www.youtube.com/watch?v=${video.videoId}`;
+
+        playerFrameWrap.replaceChildren();
+        const iframe = document.createElement('iframe');
+        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.videoId)}?playsinline=1&rel=0`;
+        iframe.title = video.title;
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+        iframe.allowFullscreen = true;
+        playerFrameWrap.appendChild(iframe);
+
+        openSheet('playerSheet');
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+      }
+
+      /* ---------------- Backup / Import ---------------- */
+      document.getElementById('exportBtn').addEventListener('click', async () => {
+        const json = JSON.stringify(state.channels, null, 2);
+        try {
+          await navigator.clipboard.writeText(json);
+          showToast('Channel list copied to clipboard');
+        } catch {
+          window.prompt('Copy your channels JSON:', json);
+        }
+      });
+
+      document.getElementById('importBtn').addEventListener('click', async () => {
+        const raw = window.prompt('Paste exported channels JSON:');
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) throw new Error('Expected an array');
+          const clean = parsed
+            .filter(item => item && (item.channelId || item.feedUrl))
+            .map(item => makeChannelRecord(item));
+          state.channels = clean;
+          state.selectedChannel = 'all';
+          saveChannels();
+          renderManageList();
+          render();
+          showToast(`Imported ${clean.length} channels`);
+          refreshAll();
+        } catch {
+          showToast('Invalid JSON backup');
+        }
+      });
+
+      document.getElementById('clearWatchedBtn').addEventListener('click', () => {
+        state.watched.clear();
+        saveWatched();
+        render();
+        showToast('Cleared watched history');
+      });
+
+      /* ---------------- Event Wiring ---------------- */
+      openAddBtn.addEventListener('click', () => openSheet('addSheet'));
+      manageBtn.addEventListener('click', () => openSheet('manageSheet'));
+      refreshBtn.addEventListener('click', refreshAll);
+      addChannelForm.addEventListener('submit', handleAddSubmit);
+
+      viewGroupedBtn.addEventListener('click', () => {
+        state.viewMode = 'grouped';
+        savePrefs();
+        render();
+      });
+
+      viewTimelineBtn.addEventListener('click', () => {
+        state.viewMode = 'timeline';
+        savePrefs();
+        render();
+      });
+
+      hideShortsBtn.addEventListener('click', () => {
+        state.hideShorts = !state.hideShorts;
+        savePrefs();
+        render();
+      });
+
+      document.querySelectorAll('[data-close-sheet]').forEach(btn => {
+        btn.addEventListener('click', () => closeSheet(btn.getAttribute('data-close-sheet')));
+      });
+
+      document.querySelectorAll('.sheet-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeSheet(backdrop.id);
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          ['addSheet', 'manageSheet', 'playerSheet'].forEach(closeSheet);
+        }
+      });
+
+      /* ---------------- Init ---------------- */
+      loadState();
+      render();
+      refreshAll();
+
+      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>
